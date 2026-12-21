@@ -8,8 +8,7 @@ FRAME_DIGITS = 5          # frame_00000.png  (see documentation/data_contract.md
 FRAME_EXT = ".png"
 
 
-class PipelineError(Exception):
-    """Readable error: say WHAT went wrong and HOW to fix it."""
+from common.errors import PipelineError  # noqa: F401  (one single class for the whole project; re-exported here)
 
 
 def frame_name(i: int) -> str:

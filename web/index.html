@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashcam Frame Delay Studio</title>
+<style>
+:root{--bg:#f6f6f3;--card:#fff;--text:#1d1d1b;--muted:#6b6b66;--line:#d9d9d2;--accent:#1a5fb4;--on:#fff;--bad:#c0392b}
+@media (prefers-color-scheme:dark){:root{--bg:#151514;--card:#201f1e;--text:#ecebe7;--muted:#9a9993;--line:#3a3935;--accent:#6ea8fe;--on:#0b1b33;--bad:#ff7b6b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,"Segoe UI",sans-serif}
+main{max-width:1050px;margin:0 auto;padding:20px 16px 40px}h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub,.note{color:var(--muted);font-size:13px}.sub{margin:0 0 16px;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+select,input[type=number],input[type=text]{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+select#vsel{min-width:280px}input[type=range]{width:100%}
+button,.btn{font:inherit;border:1px solid var(--accent);background:var(--accent);color:var(--on);border-radius:6px;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+button.alt,.btn.alt{background:transparent;color:var(--accent)}button.chip{padding:4px 10px;font-size:13px}button:disabled{opacity:.5;cursor:not-allowed}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:8px;display:none}.bar div{height:100%;width:0;background:var(--accent);transition:width .3s}
+.err{color:var(--bad);margin-top:8px;font-size:14px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;max-height:560px;overflow-y:auto;padding-right:4px}
+figure{margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer;background:var(--bg)}figure img{width:100%;display:block;min-height:60px}
+figcaption{font-size:12px;color:var(--muted);padding:4px 6px}figure.sel{border:2px solid var(--accent)}
+#bigimg{max-width:100%;max-height:440px;width:auto;border-radius:8px;display:block;margin:10px auto 0}
+.hrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:760px){.two{grid-template-columns:1fr}}
+video{width:100%;background:#000;border-radius:8px;margin-top:8px}.hide{display:none}
+</style></head><body><main>
+<h1>Dashcam Frame Delay Studio</h1>
+<p class="sub">Choose a video, extract its frames, hold a frame for a chosen delay, then compare the original with the delayed video.</p>
+
+<div class="card"><h2>1. Video and frames</h2>
+ <div class="row" style="margin-bottom:12px"><button id="bfold" class="alt">Choose a folder</button><button id="bvid">Choose a file</button><button id="clr" class="alt">Clear temporary files</button></div>
+ <div class="row">
+  <label>Video <select id="vsel"></select></label>
+  <label>Use first (seconds, 0 = whole video) <input type="number" id="secs" value="10" min="0"></label>
+  <label>Thumbnail every (seconds, 0 = every frame) <input type="number" id="step" value="0" min="0" step="0.1"></label>
+  <button id="ext">Extract frames</button><button id="stopx" class="alt" disabled>Stop extraction</button>
+ </div>
+ <div class="note" id="folder"></div>
+ <div class="bar" id="bar1"><div></div></div><div class="note" id="st1"></div><div class="err" id="e1"></div>
+ <div class="note">Nothing is saved in your project folder. Thumbnails and frames exist only in this page (in memory). The “Download all frames” ZIP is built while it downloads and is not stored either. Only a temporary copy of the current video is kept in your computer’s temp folder for the players, and it is deleted when you close the app, load another video, or click Clear temporary files.</div>
+</div>
+
+<div id="work" class="hide">
+ <div class="card"><h2>2. Frames</h2>
+  <div class="row" style="align-items:center"><div class="note" id="minfo"></div><button id="dall" class="alt chip" title="Every frame of the video as a PNG file, in one ZIP">Download all frames (ZIP)</button></div>
+  <div id="grid" style="margin-top:12px"></div>
+  <div id="bigbox" class="hide"><div class="row" style="margin-top:12px"><strong id="bigt"></strong><a id="bigdl" class="btn alt" href="#">Download this frame (PNG)</a></div><img id="bigimg" alt="selected frame"></div>
+ </div>
+
+ <div class="card"><h2>3. Delay (frame hold)</h2>
+  <div class="row"><label>Hold at frame <input type="number" id="hf" value="0" min="0"></label>
+   <label>Delay (ms) <input type="number" id="ms" value="500" min="1" max="10000" step="10"></label>
+   <label>Quality <select id="q"><option value="preview">Fast</option><option value="final">Best (slower)</option></select></label><button id="addh" class="alt">Add hold to list</button></div>
+  <input type="range" id="hs" min="0" value="0" style="margin-top:10px">
+  <div class="row" style="margin-top:8px"><span class="note">Presets:</span>
+   <button class="alt chip" data-ms="100">100 ms</button><button class="alt chip" data-ms="250">250 ms</button><button class="alt chip" data-ms="500">500 ms</button><button class="alt chip" data-ms="1000">1 s</button><button class="alt chip" data-ms="2000">2 s</button></div>
+  <div class="note" id="pv" style="margin-top:8px"></div>
+  <div id="hl" style="margin-top:8px"></div>
+  <div class="note">To delay several frames in one export, add each hold to the list. With an empty list, the frame and delay above are used.</div>
+  <div class="row" style="margin-top:12px"><button id="exd" disabled>Export with delay</button><button id="cx" class="alt" disabled>Cancel delay</button></div>
+  <div class="bar" id="bar2"><div></div></div><div class="note" id="st2"></div><div class="err" id="e2"></div>
+ </div>
+
+ <div class="two">
+  <div class="card"><h2>Without delay</h2><div class="note" id="sn">Not ready yet.</div><video id="vn" class="hide" controls playsinline></video><p><a id="dn" class="btn alt hide" href="#">Download</a></p></div>
+  <div class="card"><h2>With delay</h2><div class="note" id="sd">Not exported yet.</div><video id="vd" class="hide" controls playsinline></video>
+   <p><a id="dd" class="btn alt hide" href="#">Download</a> <span id="jumps"></span></p></div>
+ </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);let job=null,M=null,shown=0,D=null,H=[];
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function api(u,o){const r=await fetch(u,o);let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.error||('Error '+r.status));return j}
+const post=(u,b)=>api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+function bar(i,p,on){const b=$('bar'+i);b.style.display=on?'block':'none';b.firstElementChild.style.width=p+'%'}
+const opt=v=>`<option value="${v.name}" data-job="${v.job}">${v.name} (${v.mb} MB)${v.extracted?' · extracted':''}</option>`;
+
+async function loadVideos(sel){const d=await api('/api/videos');
+ $('folder').textContent=d.single&&d.videos.length?'Loaded video: '+d.videos[0].name:d.videos.length?`${d.videos.length} video(s) found in this folder.`:'No videos found. Click Choose a folder or Choose a file.';
+ $('vsel').innerHTML=d.videos.map(opt).join('')||'<option>No videos found</option>';
+ const v=d.videos.find(v=>v.name===sel)||d.videos.find(v=>v.extracted);if(v)$('vsel').value=v.name;
+ if(d.videos.length){job=$('vsel').selectedOptions[0].dataset.job;await refresh()}}
+$('vsel').onchange=async()=>{job=$('vsel').selectedOptions[0].dataset.job;await refresh()};
+
+function reset(){M=null;shown=0;D=null;$('grid').innerHTML='';$('bigbox').classList.add('hide');$('work').classList.add('hide');
+ for(const id of['n','d']){const v=$('v'+id);v.pause();v.removeAttribute('src');v.load();delete v.dataset.on;v.classList.add('hide');$('d'+id).classList.add('hide')}
+ $('jumps').innerHTML='';H=[];$('hl').innerHTML='';$('sn').textContent='Not ready yet.';$('sd').textContent='Not exported yet.';
+ $('st1').textContent=$('st2').textContent=$('e1').textContent=$('e2').textContent='';bar(1,0,false);bar(2,0,false)}
+async function refresh(){reset();if(!job)return;const s=await api('/api/status/'+job);gotStatus(s);
+ const t=s.task;if(t&&t.state==='running'){t.kind==='extract'?watchExtract():watchExport()}else busy(false)}
+function gotStatus(s,bump){if(s.meta&&!M){M=s.meta;$('work').classList.remove('hide');setup()}if(M)thumbs(s.thumbs);showOut(s,bump)}
+function setup(){const tot=M.total_frames,fps=M.fps;$('hs').max=$('hf').max=tot-1;$('dall').textContent=`Download all ${tot} frames (ZIP)`;
+ $('minfo').textContent=`${M.width}×${M.height}, ${+fps.toFixed(3)} FPS, ${tot} frames, ${M.duration} s${M.has_audio?', with audio':', no audio'}`;
+ pick(Math.floor(tot/2))}
+function thumbs(n){const g=$('grid');for(;shown<n;shown++){const f=Math.min(M.total_frames-1,shown*M.thumb_every);
+ const fg=document.createElement('figure');fg.dataset.f=f;
+ fg.innerHTML=`<img src="/api/thumb/${job}/${shown}" alt="frame ${f}"><figcaption>frame ${f} · ${(f/M.fps).toFixed(2)} s</figcaption>`;fg.onclick=()=>pick(f);g.appendChild(fg)}}
+function pick(f){$('hf').value=f;$('hs').value=f;document.querySelectorAll('figure').forEach(x=>x.classList.toggle('sel',+x.dataset.f===f));
+ $('bigbox').classList.remove('hide');$('bigimg').src=`/api/frame/${job}/${f}?w=1100`;$('bigt').textContent=`Frame ${f} at ${(f/M.fps).toFixed(2)} s`;$('bigdl').href=`/api/frame/${job}/${f}?dl=1`;preview()}
+function holdsParam(){return H.map(h=>h.frame+':'+h.delay_ms).join(',')}
+async function renderList(){const box=$('hl');if(!H.length){box.innerHTML='';return}
+ try{const p=await api(`/api/preview/${job}?holds=${holdsParam()}`);
+  box.innerHTML=p.holds.map((h,i)=>`<div class="hrow"><span>Hold ${i+1}: frame ${h.frame} (${h.timestamp_s} s), ${h.delay_ms} ms → +${h.extra_frames} frames</span><button class="alt chip" data-f="${h.frame}">Remove</button></div>`).join('')+`<div class="note" style="margin-top:6px">Total: +${p.extra_frames} frames, new length ${p.new_duration_s} s</div>`;
+  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{H=H.filter(h=>+h.frame!==+b.dataset.f);renderList()})}
+ catch(e){$('e2').textContent=e.message}}
+$('addh').onclick=async()=>{const f=+$('hf').value,ms=+$('ms').value;$('e2').textContent='';$('e2').dataset.src='';
+ if(H.some(h=>+h.frame===f)){$('e2').textContent=`Frame ${f} is already in the list. Remove it first, or choose another frame.`;return}
+ try{await api(`/api/preview/${job}?frame=${f}&delay_ms=${ms}`);H.push({frame:f,delay_ms:ms});await renderList()}catch(e){$('e2').textContent=e.message}};
+let pt;function preview(){clearTimeout(pt);pt=setTimeout(async()=>{try{const p=await api(`/api/preview/${job}?frame=${+$('hf').value}&delay_ms=${+$('ms').value}`);const h=p.holds[0];
+ $('pv').textContent=`Hold frame ${h.frame} (${h.timestamp_s} s) for ${h.delay_ms} ms: adds ${h.extra_frames} frames, so the hold lasts ${h.applied_ms} ms (one frame is ${(1000/M.fps).toFixed(1)} ms).${H.length?'':' New length '+p.new_duration_s+' s.'}`;if($('e2').dataset.src==='p'){$('e2').textContent='';$('e2').dataset.src=''}}
+ catch(e){$('pv').textContent='';$('e2').textContent=e.message;$('e2').dataset.src='p'}},200)}
+$('hf').oninput=()=>{$('hs').value=$('hf').value;preview()};$('hs').oninput=()=>{$('hf').value=$('hs').value;preview()};$('ms').oninput=preview;
+document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{$('ms').value=b.dataset.ms;preview()});
+
+async function track(kind,tick){while(true){const s=await api('/api/status/'+job);const t=s.task;if(!t||t.kind!==kind){await wait(400);continue}
+ tick(s,t);if(t.state==='error')throw new Error(t.error);if(t.state==='cancelled')throw new Error('__cancelled');if(t.state==='done')return s;await wait(600)}}
+function busy(x,kind){$('dall').disabled=x;$('ext').disabled=x;$('exd').disabled=x||!M;$('stopx').disabled=!(x&&kind==='extract');$('cx').disabled=!(x&&kind==='export')}
+
+async function watchExtract(){busy(true,'extract');$('e1').textContent='';
+ try{await track('extract',(s,t)=>{bar(1,t.percent,true);$('st1').textContent=(M?'Making thumbnails… ':'Preparing the video… ')+t.percent+'%';gotStatus(s)});
+  bar(1,0,false);$('st1').textContent='Frames ready.';gotStatus(await api('/api/status/'+job))}
+ catch(e){bar(1,0,false);if(e.message==='__cancelled'){$('st1').textContent='Extraction stopped.';reset();loadList()}else{$('e1').textContent=e.message;$('st1').textContent=''}}
+ busy(false)}
+$('ext').onclick=async()=>{const o=$('vsel').selectedOptions[0];if(!o||!o.dataset.job)return;job=o.dataset.job;reset();$('e1').textContent='';
+ try{await post('/api/extract',{video:$('vsel').value,seconds:$('secs').value,step:$('step').value});await watchExtract();loadList()}catch(e){$('e1').textContent=e.message}};
+$('stopx').onclick=()=>post('/api/cancel/'+job);
+$('dall').onclick=async()=>{$('e1').textContent='';
+ try{const c=await api(`/api/frames_zip/${job}?check=1`);
+  if(c.frames>1000&&!confirm(`This video has ${c.frames} frames. The ZIP of PNG files can be several GB. Download anyway?`))return;
+  const a=document.createElement('a');a.href=`/api/frames_zip/${job}`;a.download='';document.body.appendChild(a);a.click();a.remove()}
+ catch(e){$('e1').textContent=e.message}};
+async function loadList(){const cur=$('vsel').value;const d=await api('/api/videos');$('vsel').innerHTML=d.videos.map(opt).join('');$('vsel').value=cur}
+
+async function watchExport(){busy(true,'export');$('e2').textContent='';
+ try{const s=await track('export',(s,t)=>{bar(2,t.percent,true);$('st2').textContent=`Adding the delay… ${t.percent}%`});
+  bar(2,0,false);$('st2').textContent='Delay added.';showOut(s,true)}
+ catch(e){bar(2,0,false);if(e.message==='__cancelled')$('st2').textContent='Delay cancelled.';else{$('e2').textContent=e.message;$('st2').textContent=''}}
+ busy(false)}
+$('exd').onclick=async()=>{try{await post('/api/export/'+job,{holds:H.length?H:[{frame:+$('hf').value,delay_ms:+$('ms').value}],quality:$('q').value});await watchExport()}catch(e){$('e2').textContent=e.message}};
+$('cx').onclick=()=>post('/api/cancel/'+job);
+
+function showOut(s,bump){const o=s.outputs;D=s.delay;const ts=Date.now();
+ for(const[k,id]of[['nodelay','n'],['delay','d']]){const has=o[k],v=$('v'+id);v.classList.toggle('hide',!has);$('d'+id).classList.toggle('hide',!has);
+  if(has&&(!v.dataset.on||(bump&&k==='delay'))){v.src=`/api/video/${job}/${k}?t=${ts}`;v.dataset.on=1;$('d'+id).href=`/api/video/${job}/${k}?dl=1`}
+  if(!has&&v.dataset.on){v.pause();v.removeAttribute('src');v.load();delete v.dataset.on}}
+ if(o.nodelay&&M)$('sn').textContent=`Your original video (first ${M.duration} s), ${M.width}×${M.height}, ${+M.fps.toFixed(3)} FPS${M.has_audio?', with audio':', no audio'}.`;
+ const has=D&&o.delay;$('jumps').innerHTML=has?D.holds.map((h,i)=>`<button class="alt chip" data-t="${h.out_start_s}">Jump to hold ${i+1}</button>`).join(' '):'';
+ $('jumps').querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=$('vd');v.currentTime=Math.max(0,+b.dataset.t-1);v.play()});
+ $('sd').textContent=D&&o.delay?`${D.holds.length} hold${D.holds.length>1?'s':''}: `+D.holds.map(h=>`frame ${h.frame} for ${h.delay_ms} ms (+${h.extra_frames})`).join(', ')+`. New length ${D.duration_s} s. `+(D.verified?`Checked: the video has exactly ${D.frames_got} frames (${D.frames_expected} expected) and the right length.`:`Warning: expected ${D.frames_expected} frames but found ${D.frames_got}.`):'Not exported yet.'}
+$('clr').onclick=async()=>{const keep=job;reset();try{await post('/api/clear');job=null;await loadVideos()}catch(e){$('e1').textContent=e.message;job=keep;await refresh()}};
+async function pickAndLoad(kind){$('e1').textContent='';$('folder').textContent='Waiting for the file window (it may open behind this window)…';
+ try{const r=await post('/api/pick',{kind});if(!r.path){await loadVideos();return}reset();job=null;const f=await post('/api/folder',{path:r.path});await loadVideos(f.select)}
+ catch(e){await loadVideos();$('e1').textContent=e.message}}
+$('bvid').onclick=()=>pickAndLoad('file');$('bfold').onclick=()=>pickAndLoad('folder');
+loadVideos().catch(e=>{$('e1').textContent=location.protocol==='file:'?'This page must be opened through the app. Run: python app.py --videos "your folder", then open http://127.0.0.1:5000 in your browser. Do not double-click index.html.':'Cannot reach the app ('+e.message+'). Is python app.py still running?'});
+</script></main></body></html>

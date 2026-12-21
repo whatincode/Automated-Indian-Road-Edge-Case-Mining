@@ -1,0 +1,21 @@
+# Changes in this version (pedestrian insertion upgrade)
+
+- `modules/pedestrian_insertion/` rewritten: a pedestrian now WALKS across the road (looped walk cycle, perspective scaling, natural step timing, ground shadow, lighting match, edge clean-up, fade in/out). Old single-picture mode still works.
+- Pedestrian pictures: transparent PNGs from the notebook, or JPG/PNG on a plain background (ZIP or folder).
+- Optional: `occlude` (nearer vehicles/people drawn in front), `auto_window` (picks a clear, steady moment), `track_camera`. These two need `pip install ultralytics`.
+- Ground-truth box per frame saved in `05_pedestrians/annotations.csv`; `tools/verify_pedestrian_detection.py` checks that YOLO detects him.
+- `tools/pick_pedestrian_path.py`: click the path, get the options.
+- Fixed: two different `PipelineError` classes (`common.common` vs `common.errors`) are now one class.
+- Fixed: premultiplied alpha, so resized cut-outs have no dark/white halo.
+- Fixed: the default sprite path no longer depends on the current folder; frame size is checked against `metadata.json`; bad options and bad start times give a readable `PipelineError`.
+- New tests: `tests/test_pedestrian_insertion.py` (19 tests in total pass: `python -m pytest tests`).
+- Docs: README section, `documentation/pedestrian_insertion.md`, data contract updated.
+- Fixed: `PermissionError [WinError 5] Access is denied: ...01_frames.tmp -> 01_frames` on Windows when the project is inside OneDrive. Every folder rename/delete now retries for a few seconds, then copies instead, and only then gives a readable message (common/utils.py: `safe_rename`, `safe_rmtree`; used by frame extraction, frame delay, export, thumbnails and the pedestrian stage). 24 tests pass.
+- Fixed: the exported video had no pedestrian when an OLD `07_delayed` folder (made before the pedestrian stage) existed, because export always preferred `07_delayed`. `latest_frames_dir` now picks the most recently finished stage, export prints "Frames used: ..." and warns about older stages it ignored (common/paths.py, video_export.py). 26 tests pass.
+- New: `track_camera` is now real ground tracking for a driving car (road-surface homography): the pedestrian stays on the road, grows as the car approaches and is hidden when passed or behind the bonnet. New options `horizon_y`, `hood_y`. Before, he was stuck to the screen. 30 tests pass.
+- New: a moving camera is detected automatically (ground tracking is switched on without an option); `auto_distance` / `min_height` start him farther up the road when the car would pass him too soon; the result warns how long he is on screen. 33 tests pass.
+- Fixed glitching (repeating gestures / pops / jitter): the stage now loops only the part of the pedestrian pictures that is a clean, repeating walking cycle (`best_loop`), cross-fades the wrap so there is no pop (`make_loop`), smooths the tracked position and size of the pedestrian on a driving car (`smooth_track`), and picks the nearest picture in time. It warns when most pictures are not part of a clean cycle. 36 tests pass.
+- Pedestrian height is now computed, never clicked: `height = size * (feet row - horizon row)` (new option `size` = person height / camera height, default 1.2). He is small far away and large near the car, along the whole path and on a driving car. The website needs only TWO clicks (feet at the start, feet at the end). The old `height` option only calibrates `size`; `end_height` is ignored.
+- The horizon row is measured from the car's motion (focus of expansion of the optical flow, `compositing.auto_horizon`); falls back to 0.47 for a parked car. The website shows it as a dashed line ("Detect horizon", editable) and draws the live height of the person while you click.
+- Walking speed is now constant on the ground (distance grows linearly with time), so he no longer slows or speeds up unnaturally when he walks towards or away from the car.
+- `auto_path` (website tick box "Auto path", CLI `--auto-path --seed N`): a plausible crossing without any click. `python -m tools.batch_pedestrian --folder <videos> --sprite <zip>` does it for every video of a folder. 71 tests pass.

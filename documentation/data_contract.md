@@ -18,7 +18,7 @@ Owner: Member 1. Every member follows these rules. Change them only by team vote
 | 02_masks/ | M2 | cockpit masks |
 | 03_background/ | M2 | cockpit removed, road filled in |
 | 04_cockpit_rgba/ | M2 | transparent cockpit render |
-| 05_pedestrians/ | M3 | frames with pedestrians |
+| 05_pedestrians/ | M3 | frames with pedestrians (same names and count as the input), annotations.csv (ground-truth box per frame), pedestrian_info.json, DONE. Options: see pedestrian_insertion.md |
 | 06_composited/ | M2 | cockpit on top |
 | 07_delayed/ | M1 | frames after frame hold: `out_00000.png ...` (hard links to the source frames) + delay_info.json + DONE |
 | output/ | M1 | final.mp4, settings.json, audio_fixed.wav (audio rebuilt for the delayed video) |
@@ -95,3 +95,6 @@ with stage_status(job_path, "mask") as progress:
 | `get_frame_path(job_id, frame)` | full-size frame for a bigger preview |
 | `preview_hold(job_id, frame, delay_ms)` | extra frames, applied delay, new length BEFORE running; raises PipelineError with a readable message on bad input |
 Thumbnails come from the newest stage before the delay (the delay is always applied last), so they show cockpit/pedestrian edits once those stages have run.
+
+## 9. Pedestrian stage (Member 3)
+`modules/pedestrian_insertion/pedestrian_insertion.py` follows section 4. Positions and sizes are **fractions of the working frame** from `metadata.json`, so they work at any resolution. It raises `PipelineError` (the single class in `common/errors.py`) for bad input. Details and options: `documentation/pedestrian_insertion.md`.

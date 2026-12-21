@@ -21,6 +21,7 @@ import cv2
 
 from common.errors import PipelineError
 from common.paths import DEFAULT_JOBS_ROOT, frame_name, job_dir, latest_frames_dir
+from common.utils import safe_rename, safe_rmtree
 from modules.video_processing import frame_delay as fd
 
 
@@ -93,9 +94,8 @@ def get_thumbnails(job_id: str, every_n: int = None, max_thumbs: int = 40, width
             small = cv2.resize(img, (width, max(1, round(h * width / w))), interpolation=cv2.INTER_AREA)
             cv2.imwrite(str(tmp / f"thumb_{i:05d}.jpg"), small, [cv2.IMWRITE_JPEG_QUALITY, 80])
         if cache.exists():
-            import shutil
-            shutil.rmtree(cache)
-        tmp.rename(cache)
+            safe_rmtree(cache)
+        safe_rename(tmp, cache)
         (cache / "DONE").write_text("ok")
 
     return [{"frame": i, "timestamp_s": round(i / fps, 3), "path": str(cache / f"thumb_{i:05d}.jpg")}

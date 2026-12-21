@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashcam Pedestrian Studio</title>
+<style>
+:root{--bg:#f6f6f3;--card:#fff;--text:#1d1d1b;--muted:#6b6b66;--line:#d9d9d2;--accent:#1a5fb4;--on:#fff;--bad:#c0392b;--ok:#1e8449}
+@media (prefers-color-scheme:dark){:root{--bg:#151514;--card:#201f1e;--text:#ecebe7;--muted:#9a9993;--line:#3a3935;--accent:#6ea8fe;--on:#0b1b33;--bad:#ff7b6b;--ok:#58d68d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,"Segoe UI",sans-serif}
+main{max-width:1050px;margin:0 auto;padding:20px 16px 48px}h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub,.note{color:var(--muted);font-size:13px}.sub{margin:0 0 16px;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+select,input[type=number],input[type=text]{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+select{min-width:220px}input[type=number]{width:96px}input[type=range]{width:100%}
+button,.btn{font:inherit;border:1px solid var(--accent);background:var(--accent);color:var(--on);border-radius:6px;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+button.alt,.btn.alt{background:transparent;color:var(--accent)}button.chip{padding:4px 10px;font-size:13px}button:disabled{opacity:.5;cursor:not-allowed}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:8px;display:none}.bar div{height:100%;width:0;background:var(--accent);transition:width .3s}
+.err{color:var(--bad);margin-top:8px;font-size:14px}.okc{color:var(--ok)}
+.hide{display:none}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:760px){.two{grid-template-columns:1fr}}
+#stage{position:relative;line-height:0}canvas{width:100%;height:auto;border-radius:8px;cursor:crosshair;background:#000;display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px 16px}
+.sl{display:flex;flex-direction:column;gap:2px}.sl .top{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}.sl .top b{color:var(--text);font-weight:600}
+.sl .hint{font-size:12px;color:var(--muted)}
+video,#pimg{width:100%;background:#000;border-radius:8px;margin-top:8px;display:block}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:12px;white-space:pre-wrap;word-break:break-all;margin:8px 0 0}
+.steps span{display:inline-block;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:1px 9px;margin:0 6px 4px 0;font-size:12px;color:var(--muted)}
+.steps span.on{border-color:var(--accent);color:var(--accent)}
+.warn{color:#b9770e;font-size:13px;margin-top:6px}
+</style></head><body><main>
+<nav style="margin:0 0 12px;font-size:14px"><a href="/" style="color:var(--accent);text-decoration:none">&larr; Frame Delay Studio</a> &nbsp;·&nbsp; <b>Pedestrian Studio</b></nav>
+<h1>Dashcam Pedestrian Studio</h1>
+<p class="sub">Choose a video, click the path he walks on, tune how he looks, then generate the video and compare runs.</p>
+
+<div class="card"><h2>1. Video</h2>
+ <div class="row">
+  <label>Video <select id="vsel"></select></label>
+  <label>Frame width (px) <input type="number" id="vw" value="1280" min="320" max="3840" step="10"></label>
+  <button id="bext">Load frames</button>
+  <label>Upload a video <input type="file" id="vup" accept=".ts,.mp4,.mov,.mkv,.avi,.m4v"></label>
+ </div>
+ <div class="note" id="vnote" style="margin-top:8px"></div>
+ <div class="bar" id="bar1"><div></div></div><div class="err" id="e1"></div>
+</div>
+
+<div id="work" class="hide">
+<div class="card"><h2>2. Path</h2>
+ <div class="steps" id="steps"><span data-i="0">1 where he starts (feet)</span><span data-i="2">2 where he ends (feet)</span></div>
+ <div class="note">Move the slider to the moment he should appear, then click <b>twice</b> on the road: where his <b>feet</b> are at the start, then at the end. His height is worked out automatically from the perspective (the dashed line is the horizon), so he is small far away and large near the car. No clicking at all: tick <b>Auto path</b>.</div>
+ <div class="row" style="margin-top:8px;align-items:center">
+  <label style="flex-direction:row;align-items:center;gap:6px;color:var(--text)"><input type="checkbox" id="auto_path"> Auto path (no clicks)</label>
+  <button class="alt chip" id="bseed">New random path</button><span class="note">Auto path is chosen per video; press again for another one.</span></div>
+ <div id="stage" style="margin-top:10px"><canvas id="cv"></canvas></div>
+ <input type="range" id="fs" min="0" value="0" style="margin-top:8px">
+ <div class="row" style="margin-top:6px;align-items:center"><span class="note" id="finfo"></span>
+  <button class="alt chip" id="bundo">Undo last click</button><button class="alt chip" id="breset">Restart clicking</button></div>
+ <div class="grid" style="margin-top:12px">
+  <label>Start feet x <input type="number" id="x" step="0.005"></label><label>Start feet y <input type="number" id="y" step="0.005"></label>
+  <label>End feet x <input type="number" id="end_x" step="0.005"></label><label>End feet y <input type="number" id="end_y" step="0.005"></label>
+  <label>Appears at (s) <input type="number" id="start_time" step="0.1"></label><label>Walk takes (s) <input type="number" id="duration" step="0.1"></label>
+  <label>Horizon row <input type="number" id="horizon_y" step="0.005"></label><label>&nbsp;<button class="alt chip" id="bhor">Detect horizon</button></label>
+ </div>
+ <div class="note" style="margin-top:6px">Positions are fractions of the picture (0 = left / top, 1 = right / bottom). You can type them instead of clicking. The horizon is measured from the car's motion; correct it only if the dashed line is clearly off.</div>
+</div>
+
+<div class="card"><h2>3. Pedestrian and look</h2>
+ <div class="row">
+  <label>Pedestrian pictures <select id="sprite"></select></label>
+  <label>Upload ZIP / PNG <input type="file" id="sup" accept=".zip,.png"></label>
+  <label style="flex-direction:row;align-items:center;gap:6px;color:var(--text)"><input type="checkbox" id="flip"> Mirror him (flip)</label>
+  <label>Ground tracking <select id="track" style="min-width:150px"><option value="on">On (moving car)</option><option value="auto">Automatic</option><option value="off">Off (parked car)</option></select></label>
+  <label style="flex-direction:row;align-items:center;gap:6px;color:var(--text)"><input type="checkbox" id="occlude"> Cars in front of him <span class="note" id="occnote"></span></label>
+ </div>
+ <div class="grid" id="sliders" style="margin-top:14px"></div>
+ <div class="row" style="margin-top:10px"><span class="note">Presets:</span>
+  <button class="alt chip" data-p="natural">Natural</button><button class="alt chip" data-p="clean">Clean / no shadow</button><button class="alt chip" data-p="dashcam">Dashcam grain</button></div>
+</div>
+
+<div class="card"><h2>4. Generate</h2>
+ <div class="row"><button id="bprev">Check placement (one picture)</button><button id="brun">Generate video</button><button id="bcancel" class="alt" disabled>Cancel</button>
+  <label>Name this run <input type="text" id="label" placeholder="e.g. softer shadow" style="width:200px"></label></div>
+ <div class="bar" id="bar2"><div></div></div><div class="note" id="st2" style="margin-top:6px"></div><div class="err" id="e2"></div>
+ <pre id="log" class="hide"></pre>
+</div>
+
+<div class="card"><h2>Placement preview</h2><div class="note" id="pnote">Press “Check placement”. Nothing is changed in your frames.</div><img id="pimg" class="hide" alt="placement preview"></div>
+
+<div class="card"><h2>Result</h2>
+ <div class="two">
+  <div><label>Show <select id="ra" style="width:100%"></select></label><video id="va" controls playsinline class="hide"></video><p><a id="da" class="btn alt hide" href="#">Download</a></p></div>
+  <div><label>Compare with <select id="rb" style="width:100%"><option value="">(nothing)</option></select></label><video id="vb" controls playsinline class="hide"></video></div>
+ </div>
+ <div class="warn" id="warns"></div>
+ <div class="note" style="margin-top:8px">Command for the selected run (paste it into PowerShell from the project folder to repeat it):</div><pre id="cmd">(no run yet)</pre>
+</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const api=async(u,o)=>{const r=await fetch(u,o);let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.error||('Error '+r.status));return j};
+const post=(u,b)=>api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+let job=null,M=null,D=null,clicks=[],img=new Image(),runs=[],seed=7;
+const SL=[['shadow','Shadow strength',0,1,.01,'Lower = lighter shadow, 0 = none'],
+ ['foot_offset','Feet lower by',-.05,.2,.005,'Raise if his shoes float above the road'],
+ ['color_match','Colour match',0,1,.05,'Higher = tinted to the scene (less saturated)'],
+ ['noise','Grain',0,6,.1,'Match the video noise; too much looks dirty'],
+ ['blur','Softness',0,2,.05,'Match the sharpness of the video'],
+ ['cadence','Steps per second (0 = auto)',0,4,.1,'Change if his feet seem to slide'],
+ ['fade','Fade in/out (s)',0,2,.05,'Time to fade in and out'],
+ ['size','Pedestrian size',.6,2,.05,'Person height ÷ camera height. The only size setting: bigger = taller at every distance']];
+const PRESETS={natural:{shadow:.2,foot_offset:.05,color_match:.6,noise:1.5,blur:.7},clean:{shadow:0,foot_offset:.04,color_match:.8,noise:1.5,blur:.8},dashcam:{shadow:.12,foot_offset:.05,color_match:.8,noise:2.5,blur:.9}};
+const NUMF=['x','y','end_x','end_y','start_time','duration','horizon_y'];
+function buildSliders(){ $('sliders').innerHTML=SL.map(s=>`<div class="sl"><div class="top"><span>${s[1]}</span><b id="v_${s[0]}"></b></div><input type="range" id="${s[0]}" min="${s[2]}" max="${s[3]}" step="${s[4]}"><div class="hint">${s[5]}</div></div>`).join('');
+ SL.forEach(s=>{$(s[0]).oninput=()=>{$('v_'+s[0]).textContent=(+$(s[0]).value).toFixed(2);if(s[0]==='fade')$('fade').dataset.touched=1;draw()}})}
+function setVal(k,v){const e=$(k);if(!e)return;e.value=v;const t=$('v_'+k);if(t)t.textContent=(+v).toFixed(2)}
+function opts(){const o={};NUMF.concat(SL.map(s=>s[0])).forEach(k=>{o[k]=$(k).value});
+ if(!+o.fade)o.fade=($('fade').dataset.touched?o.fade:'');
+ o.sprite=$('sprite').value;o.auto_path=$('auto_path').checked;o.seed=seed;o.flip=$('flip').checked;o.track=$('track').value;o.occlude=$('occlude').checked;o.label=$('label').value;return o}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+async function init(){buildSliders();D=await api('/ped/api/info');
+ for(const k of NUMF.concat(SL.map(s=>s[0]))){const d=D.defaults[k];if(d!==null&&d!==undefined)setVal(k,d)}
+ setVal('fade',.3);setVal('horizon_y',.47);
+ $('vsel').innerHTML=D.videos.length?D.videos.map(v=>`<option value="${v.name}">${v.name} (${v.mb} MB)${v.ready?' - frames ready':''}</option>`).join(''):'<option value="">No videos found: upload one</option>';
+ $('sprite').innerHTML=D.sprites.length?D.sprites.map(s=>`<option value="${s.path}">${s.label}</option>`).join(''):'<option value="">No pedestrian pictures found: upload a ZIP</option>';
+ $('occlude').disabled=!D.ultralytics;$('occnote').textContent=D.ultralytics?'':'(needs: pip install ultralytics)';
+ $('vnote').textContent='Videos are read from '+D.folder;
+ const first=D.videos.find(v=>v.ready);if(first){$('vsel').value=first.name;await load(false)}}
+
+async function load(redo){const name=$('vsel').value;if(!name){$('e1').textContent='Choose or upload a video first.';return}
+ $('e1').textContent='';$('bext').disabled=true;
+ try{const r=await post('/ped/api/extract',{video:name,width:+$('vw').value,redo});job=r.job;if(!r.already){await track('extract','bar1')}
+  const m=await api('/ped/api/meta/'+job);if(!m.ready)throw new Error('Frames are not ready.');M=m.meta;openWork();detect()}
+ catch(e){$('e1').textContent=e.message}$('bext').disabled=false}
+$('bext').onclick=()=>{const v=D.videos.find(v=>v.name===$('vsel').value);load(!!(v&&v.ready&&confirm('Frames of this video already exist. Extract them again? (Normally not needed.)')))};
+
+function openWork(){$('work').classList.remove('hide');$('fs').max=M.total_frames-1;$('fs').value=Math.round((+$('start_time').value||0)*M.fps);showFrame();refreshRuns()}
+function showFrame(){const f=+$('fs').value;$('finfo').textContent=`Frame ${f} at ${(f/M.fps).toFixed(2)} s · ${M.width}×${M.height}`;
+ img=new Image();img.onload=()=>{$('cv').width=img.naturalWidth;$('cv').height=img.naturalHeight;draw()};img.src=`/ped/api/frame/${job}/${f}`}
+$('fs').oninput=()=>{const f=+$('fs').value;setVal('start_time',(f/M.fps).toFixed(2));showFrame()};
+$('start_time').onchange=()=>{$('fs').value=Math.round(+$('start_time').value*M.fps);showFrame()};
+
+async function detect(){try{const r=await api('/ped/api/horizon/'+job);setVal('horizon_y',r.horizon);draw()}catch(e){}}
+$('bhor').onclick=detect;$('bseed').onclick=()=>{seed=Math.floor(Math.random()*99999);$('auto_path').checked=true;$('bprev').click()};
+function pt(xk,yk){const W=$('cv').width,H=$('cv').height,y=+$(yk).value,hz=+$('horizon_y').value;return{fx:+$(xk).value*W,fy:y*H,hy:(y-+$('size').value*Math.max(0,y-hz))*H}}
+function mark(c,p,col,lab){c.strokeStyle=col;c.fillStyle=col;c.lineWidth=Math.max(2,c.canvas.width/500);
+ c.beginPath();c.moveTo(p.fx,p.fy);c.lineTo(p.fx,p.hy);c.stroke();
+ const r=Math.max(4,c.canvas.width/220);c.beginPath();c.arc(p.fx,p.fy,r,0,7);c.fill();c.beginPath();c.arc(p.fx,p.hy,r,0,7);c.fill();
+ c.font=`bold ${Math.max(13,c.canvas.width/60)}px system-ui`;c.lineJoin='round';c.strokeStyle='rgba(0,0,0,.85)';c.lineWidth=4;c.strokeText(lab,p.fx+r+4,p.hy+r);c.fillText(lab,p.fx+r+4,p.hy+r)}
+function draw(){const cv=$('cv'),c=cv.getContext('2d');if(!img.complete||!cv.width)return;c.drawImage(img,0,0);
+ const hz=+$('horizon_y').value*cv.height;c.strokeStyle='rgba(255,200,0,.8)';c.setLineDash([4,6]);c.lineWidth=1;c.beginPath();c.moveTo(0,hz);c.lineTo(cv.width,hz);c.stroke();c.setLineDash([]);
+ if($('auto_path').checked)return;
+ const a=pt('x','y'),b=pt('end_x','end_y');
+ c.strokeStyle='rgba(255,255,255,.7)';c.setLineDash([10,8]);c.lineWidth=Math.max(2,cv.width/600);c.beginPath();c.moveTo(a.fx,a.fy);c.lineTo(b.fx,b.fy);c.stroke();c.setLineDash([]);
+ mark(c,a,'#ffd400','start');mark(c,b,'#35d07f','end');
+ [...document.querySelectorAll('#steps span')].forEach(s=>s.classList.toggle('on',+s.dataset.i===(clicks.length===1?2:0)));
+ c.fillStyle='#ff5252';clicks.forEach(p=>{c.beginPath();c.arc(p[0]*cv.width,p[1]*cv.height,Math.max(4,cv.width/260),0,7);c.fill()})}
+$('cv').onclick=e=>{const r=$('cv').getBoundingClientRect(),fx=(e.clientX-r.left)/r.width,fy=(e.clientY-r.top)/r.height;
+ $('auto_path').checked=false;if(clicks.length>=2)clicks=[];clicks.push([fx,fy]);const n=clicks.length;
+ if(n===1){setVal('x',fx.toFixed(4));setVal('y',fy.toFixed(4));setVal('start_time',(+$('fs').value/M.fps).toFixed(2))}
+ else{setVal('end_x',fx.toFixed(4));setVal('end_y',fy.toFixed(4))}
+ draw()};
+$('bundo').onclick=()=>{clicks.pop();draw()};$('breset').onclick=()=>{clicks=[];draw()};
+NUMF.forEach(k=>$(k).oninput=draw);$('auto_path').onchange=draw;
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const p=PRESETS[b.dataset.p];for(const k in p)setVal(k,p[k]);draw()});
+
+$('vup').onchange=async()=>{const f=$('vup').files[0];if(!f)return;$('vnote').textContent='Uploading '+f.name+' ...';
+ try{const fd=new FormData();fd.append('file',f);const r=await api('/ped/api/upload_video',{method:'POST',body:fd});D=await api('/ped/api/info');
+  $('vsel').innerHTML=D.videos.map(v=>`<option value="${v.name}">${v.name} (${v.mb} MB)${v.ready?' - frames ready':''}</option>`).join('');$('vsel').value=r.name;$('vnote').textContent='Uploaded. Press “Load frames”.'}
+ catch(e){$('e1').textContent=e.message}};
+$('sup').onchange=async()=>{const f=$('sup').files[0];if(!f)return;
+ try{const fd=new FormData();fd.append('file',f);const r=await api('/ped/api/upload_sprite',{method:'POST',body:fd});D=await api('/ped/api/info');
+  $('sprite').innerHTML=D.sprites.map(s=>`<option value="${s.path}">${s.label}</option>`).join('');$('sprite').value=r.path}
+ catch(e){$('e2').textContent=e.message}};
+
+function bar(id,p,show){const b=$(id);b.style.display=show?'block':'none';b.firstElementChild.style.width=(p||0)+'%'}
+async function track(kind,barId){ // poll until the task ends
+ const msg=barId==='bar1'?null:$('st2');$('bcancel').disabled=false;
+ while(true){const s=await api('/ped/api/status');
+  if(s.state==='running'){bar(barId,s.percent==null?5:s.percent,true);const t=(s.message||'')+(s.elapsed!=null?'  ('+s.elapsed+' s)':'');
+   if(msg)msg.textContent=t;else $('vnote').textContent=t;showLog(s.log)}
+  else{bar(barId,0,false);$('bcancel').disabled=true;showLog(s.log);
+   if(s.state==='failed')throw new Error(s.message);return s}
+  await wait(600)}}
+function showLog(l){const p=$('log');if(l&&l.length){p.classList.remove('hide');p.textContent=l.join('\n')}}
+$('bcancel').onclick=()=>post('/ped/api/cancel');
+
+async function go(kind){$('e2').textContent='';$('st2').textContent='';$('bprev').disabled=$('brun').disabled=true;
+ try{if(!D.sprites.length)throw new Error('Upload the pedestrian pictures first.');
+  await post(`/ped/api/${kind}/${job}`,opts());const s=await track(kind,'bar2');
+  if(kind==='preview'){$('pimg').src=`/ped/api/previewimg/${job}?t=${Date.now()}`;$('pimg').classList.remove('hide');$('pnote').textContent='Check that his feet are on the road and he faces the way he walks. Wrong? Adjust and check again.';$('st2').textContent='Preview ready.';
+   $('pimg').scrollIntoView({behavior:'smooth',block:'center'})}
+  else{$('st2').textContent='Done.';await refreshRuns(s.result&&s.result.file);
+   $('warns').textContent=(s.result&&s.result.warnings||[]).join('  ·  ');$('va').scrollIntoView({behavior:'smooth',block:'center'})}}
+ catch(e){$('e2').textContent=e.message}finally{$('bprev').disabled=$('brun').disabled=false}}
+$('bprev').onclick=()=>go('preview');$('brun').onclick=()=>go('run');
+
+async function refreshRuns(select){const r=await api('/ped/api/runs/'+job);runs=r.runs;
+ const o=runs.map(x=>`<option value="${x.file}">${x.label} · ${x.time.slice(11)}</option>`).join('');
+ $('ra').innerHTML=o||'<option value="">(no runs yet)</option>';$('rb').innerHTML='<option value="">(nothing)</option>'+o;
+ if(runs.length)$('ra').value=select||runs[runs.length-1].file;showRun()}
+function showRun(){const f=$('ra').value,x=runs.find(r=>r.file===f);
+ if(!x){$('va').classList.add('hide');$('da').classList.add('hide');$('cmd').textContent='(no run yet)';return}
+ $('va').src=`/ped/api/video/${job}/${f}`;$('va').classList.remove('hide');$('da').href=`/ped/api/video/${job}/${f}?dl=1`;$('da').classList.remove('hide');$('cmd').textContent=x.cmd;
+ showB()}
+function showB(){const f=$('rb').value;if(!f){$('vb').classList.add('hide');$('vb').removeAttribute('src');return}$('vb').src=`/ped/api/video/${job}/${f}`;$('vb').classList.remove('hide')}
+$('ra').onchange=showRun;$('rb').onchange=showB;
+init().catch(e=>{$('e1').textContent=e.message});
+</script></main></body></html>

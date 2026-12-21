@@ -18,7 +18,7 @@ import cv2
 from common.errors import PipelineError
 from common.paths import DEFAULT_JOBS_ROOT, frame_name, job_dir
 from common.status import combine, stage_status
-from common.utils import run_cmd, write_json_atomic
+from common.utils import run_cmd, safe_rename, safe_rmtree, write_json_atomic
 from modules.video_processing.video_preprocessing import prepare_input
 
 
@@ -67,7 +67,7 @@ def extract_frames(video_path, frames_dir, fps: float, progress=None, width=None
     frames_dir = Path(frames_dir)
     tmp_dir = frames_dir.with_name(frames_dir.name + ".tmp")
     if tmp_dir.exists():
-        shutil.rmtree(tmp_dir)
+        safe_rmtree(tmp_dir)
     tmp_dir.mkdir(parents=True)
 
     cap = cv2.VideoCapture(str(video_path))
@@ -102,8 +102,8 @@ def extract_frames(video_path, frames_dir, fps: float, progress=None, width=None
               f"Using {i} (the number really read).")
 
     if frames_dir.exists():
-        shutil.rmtree(frames_dir)
-    tmp_dir.rename(frames_dir)
+        safe_rmtree(frames_dir)
+    safe_rename(tmp_dir, frames_dir)
     if progress:
         progress(i, i)
     return frames

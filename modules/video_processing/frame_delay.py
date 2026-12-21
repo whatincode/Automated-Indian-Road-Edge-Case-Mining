@@ -21,7 +21,7 @@ from pathlib import Path
 from common.errors import PipelineError
 from common.paths import DEFAULT_JOBS_ROOT, job_dir, latest_frames_dir
 from common.status import combine, stage_status
-from common.utils import run_cmd, write_json_atomic
+from common.utils import run_cmd, safe_rename, safe_rmtree, write_json_atomic
 from modules.video_processing.frame_extraction import timestamp_to_frame
 
 MAX_DELAY_MS = 10_000          # limit for one hold (demo safety)
@@ -97,7 +97,7 @@ def apply_frame_plan(src_dir, dst_dir, plan: list, progress=None) -> None:
     src_dir, dst_dir = Path(src_dir), Path(dst_dir)
     tmp = dst_dir.with_name(dst_dir.name + ".tmp")
     if tmp.exists():
-        shutil.rmtree(tmp)
+        safe_rmtree(tmp)
     tmp.mkdir(parents=True)
 
     sources = sorted(src_dir.glob("*.png"))
@@ -119,8 +119,8 @@ def apply_frame_plan(src_dir, dst_dir, plan: list, progress=None) -> None:
         if progress and k % 20 == 0:
             progress(k, len(plan))
     if dst_dir.exists():
-        shutil.rmtree(dst_dir)
-    tmp.rename(dst_dir)
+        safe_rmtree(dst_dir)
+    safe_rename(tmp, dst_dir)
     if progress:
         progress(len(plan), len(plan))
 

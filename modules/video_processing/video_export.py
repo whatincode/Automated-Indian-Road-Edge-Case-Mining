@@ -14,9 +14,9 @@ import re
 from pathlib import Path
 
 from common.errors import PipelineError
-from common.paths import DEFAULT_JOBS_ROOT, job_dir, latest_frames_dir
+from common.paths import DEFAULT_JOBS_ROOT, job_dir, latest_frames_dir, stale_stage_folders
 from common.status import combine, stage_status
-from common.utils import run_cmd, write_json_atomic
+from common.utils import run_cmd, safe_rename, write_json_atomic
 
 # preview = small and fast for the Streamlit player; final = high quality
 PRESETS = {"preview": {"crf": "28", "preset": "veryfast"},
@@ -117,6 +117,11 @@ def run(job_id: str, input_dir=None, options: dict = None, progress=None,
 
         # which audio belongs to these frames?
         warnings, audio = [], None
+        if not input_dir:
+            for old_stage in stale_stage_folders(job, frames_dir):
+                warnings.append(
+                    f"{old_stage} is OLDER than {frames_dir.name} and was NOT used for this video. If you wanted "
+                    f"it, run that stage again after {frames_dir.name}; otherwise delete the {old_stage} folder.")
         if meta.get("has_audio") and not options.get("mute"):
             if frames_dir.name == "07_delayed":
                 # use exactly the audio the delay stage says it built for these frames
@@ -139,7 +144,7 @@ def run(job_id: str, input_dir=None, options: dict = None, progress=None,
             mux_audio(silent, audio, final, n_frames / fps)
             silent.unlink()
         else:
-            silent.replace(final)
+            safe_rename(silent, final)
         progress(2, 3)
 
         report = verify_output(final, n_frames, fps, expect_audio=audio is not None)
@@ -150,7 +155,8 @@ def run(job_id: str, input_dir=None, options: dict = None, progress=None,
         if not report["ok"]:
             warnings += [f"Check failed: {x}" for x in report["problems"]]
         return {"status": "ok" if report["ok"] else "warning", "output_file": str(final),
-                "frames": n_frames, "duration_s": report["duration_s"], "audio": audio is not None,
+                "frames_source": str(frames_dir), "frames": n_frames, "duration_s": report["duration_s"],
+                "audio": audio is not None,
                 "verification": report, "warnings": warnings}
 
 
@@ -166,6 +172,7 @@ if __name__ == "__main__":
         out = run(a.job, a.frames_dir, {"quality": a.preset, "mute": a.mute}, root=a.root)
         print(f"{out['status'].upper()}: {out['output_file']}  ({out['frames']} frames, "
               f"{out['duration_s']:.2f} s, audio: {out['audio']})")
+        print(f"  Frames used: {out['frames_source']}")
         for w in out["warnings"]:
             print("  WARNING:", w)
     except PipelineError as e:

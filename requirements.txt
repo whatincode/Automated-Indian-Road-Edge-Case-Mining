@@ -1,5 +1,9 @@
 # Member 1 modules (main environment). FFmpeg/ffprobe are programs, not pip packages.
 opencv-python
 numpy
+# website (studio.py / app.py)
+flask
 # optional
 pytest
+# optional: pedestrian stage options occlude / auto_window and tools/verify_pedestrian_detection.py (YOLO)
+# ultralytics
